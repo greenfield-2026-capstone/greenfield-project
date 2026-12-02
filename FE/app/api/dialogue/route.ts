@@ -6,6 +6,7 @@ import { characters } from "../../../data/characters";
 import { normalizeLocale } from "../../../lib/locale";
 import { languageNames } from "../../../lib/translations";
 import { buildDialoguePrompt } from "../../../lib/dialoguePrompt";
+import { translateContent } from "../../../lib/contentTranslation";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -41,10 +42,12 @@ export async function POST(req: NextRequest) {
   } catch { return fail("게임 AI 서버 주소 설정을 확인해 주세요.", 503); }
 
   const characterData = scene.characters.map(id => characters[id as keyof typeof characters]).filter(Boolean);
+  const locale = normalizeLocale(body.language);
+  const targetLanguage = languageNames[locale];
   const prompt = buildDialoguePrompt({ story, scene, characterData, turn, mode, history, selectedOption, affinity });
   try {
     const response = await requestAI(provider, [
-        { role: "system", content: prompt + "\n" + buildVoiceRules(normalizeLocale(body.language)) + `\nOutput all dialogue text and option text in ${languageNames[normalizeLocale(body.language)]}. Keep all JSON keys, speaker IDs, emotion IDs and option types unchanged.` },
+        { role: "system", content: prompt + "\n" + buildVoiceRules(locale) + `\nCRITICAL LANGUAGE REQUIREMENT: Write every player-facing dialogue line and every option.text entirely in ${targetLanguage}. The source story is Korean, but Korean text must not appear in the output unless ${targetLanguage} is Korean. Keep all JSON keys, speaker IDs, emotion IDs and option types unchanged.` },
         { role: "user", content: "위 게임 규칙과 현재 장면을 따라 요청된 결과를 생성하라. 반드시 JSON 형식으로만 응답하라." },
       ], { timeout: 45000, maxTokens: 1536, temperature: 0.8 });
     if (!response.ok) {
@@ -58,11 +61,27 @@ export async function POST(req: NextRequest) {
     if (start < 0 || end < start) throw new Error("Missing JSON");
     const result = JSON.parse(content.slice(start, end + 1));
     if (mode === "choices") {
-      const options = result.options;
+      let options = result.options;
       const types = ["supportive", "playful", "curious", "challenging"];
       if (!Array.isArray(options) || options.length !== 4 || options.some(o =>
         !o || !Number.isInteger(o.id) || !types.includes(o.type) || typeof o.text !== "string" || !o.text.trim() || !Number.isFinite(o.affinity_score)
       ) || new Set(options.map(o => o.id)).size !== 4 || new Set(options.map(o => o.type)).size !== 4) throw new Error("Invalid options");
+
+      // Models occasionally ignore the requested locale for generated choices.
+      // Translate only Korean option text so already localized options stay intact.
+      if (locale !== "ko") {
+        const koreanIndexes = options.flatMap((option, index) => /[\uac00-\ud7af]/.test(option.text) ? [index] : []);
+        if (koreanIndexes.length) {
+          const translated = await translateContent(
+            koreanIndexes.map(index => ({ text: options[index].text })),
+            locale,
+          );
+          koreanIndexes.forEach((index, translatedIndex) => {
+            options[index] = { ...options[index], text: translated[translatedIndex].text };
+          });
+        }
+      }
+
       for(let i=options.length-1;i>0;i--){
         const j=Math.floor(Math.random()*(i+1));
         [options[i],options[j]]=[options[j],options[i]];

@@ -3,7 +3,7 @@ import { getAllRegions, getPlace } from "../../../lib/culture-data";
 import { stories } from "../../../data/stories";
 import { languageOptions } from "../../../lib/locale";
 import { translateContent } from "../../../lib/contentTranslation";
-import { detailCopy } from "../../../lib/detailCopy";
+import { detailCopyByLocale } from "../../../lib/detailCopy";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -14,11 +14,7 @@ export async function POST(req: NextRequest) {
   if(!body||!languageOptions.some(l=>l.code===body.lang)||typeof body.id!=="string") return NextResponse.json({error:"Invalid request"},{status:400});
 
   if(body.kind==="ui"&&body.id==="detail"){
-    try{
-      const keys=Object.keys(detailCopy) as (keyof typeof detailCopy)[];
-      const translated=await translateContent({text:keys.map(key=>detailCopy[key])},body.lang);
-      return NextResponse.json({content:Object.fromEntries(keys.map((key,index)=>[key,translated.text[index]]))});
-    }catch{return NextResponse.json({error:"Translation unavailable"},{status:503});}
+    return NextResponse.json({content:detailCopyByLocale[body.lang] ?? detailCopyByLocale.ko});
   }
 
   if(body.kind==="ui"&&body.id==="regions"){
