@@ -42,6 +42,10 @@ const input = {placeId:'gyeongbokgung',characterId:'taejo',message:'Who are you?
      assert.ok(system.includes('Answer in ' + languageNames[code]));
      assert.ok(system.includes(JSON.stringify(expected)), character.id + ':' + code);
      assert.ok(system.includes(localeVoicePolicies[code].rules));
+     if (expected?.id === 'sejong' && code === 'ko') {
+       assert.match(system, /세종의 한국어 자유 대화에서는/);
+       assert.match(system, /차분하고 따뜻한 하오체/);
+     } else assert.doesNotMatch(system, /세종의 한국어 자유 대화에서는/);
      return Response.json({choices:[{message:{content:'mock reply'}}]});
    };
    assert.equal((await POST(request({...input,placeId:place.id,characterId:character.id,language:code}))).status,200);
