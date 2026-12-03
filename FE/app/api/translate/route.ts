@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     if(!scene)return NextResponse.json({error:"Turn not found"},{status:404});
 
     const displayContent={
+      story:{title:story.title},
       historicalFacts:scene.historicalFacts,
       title:scene.title,
       transition:scene.transition?{title:scene.transition.title,text:scene.transition.text}:undefined,
@@ -35,8 +36,8 @@ export async function POST(req: NextRequest) {
     };
 
     try{
-      const { historicalFacts: _facts, ...content } = await translateContent(displayContent,body.lang);
-      return NextResponse.json({content});
+      const { historicalFacts: _facts, story: translatedStory, ...content } = await translateContent(displayContent,body.lang);
+      return NextResponse.json({content:{...content,storyTitle:translatedStory.title}});
     }catch(error){
       console.error(`STORY TURN TRANSLATION ERROR [${body.id}:${body.turn}:${body.lang}]:`,error);
       return NextResponse.json({error:"Translation unavailable"},{status:503});

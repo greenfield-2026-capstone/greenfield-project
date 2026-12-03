@@ -20,6 +20,7 @@ type Option = {
 };
 type ApiResponse = { dialogue?: Line[]; options?: Option[]; error?: string };
 type TranslatedTurn = {
+  storyTitle: string;
   title: string;
   transition?: { title: string; text: string };
   script: Line[];
@@ -170,6 +171,8 @@ async function requestTurn(characterId: string, turn: number, lang: string) {
       if (
         !data.content ||
         typeof data.content.title !== "string" ||
+        typeof data.content.storyTitle !== "string" ||
+        !data.content.storyTitle.trim() ||
         !Array.isArray(data.content.script) ||
         !data.content.script.length ||
         data.content.script.some(
@@ -218,6 +221,11 @@ export default function RoleplayPage() {
 
   const originalScene = story?.turns[turn as keyof typeof story.turns] as any;
   const translatedScene = translatedTurns[turn];
+  const storyTitle = locale === "ko"
+    ? story?.title
+    : (translatedScene?.storyTitle || undefined)
+      ?? Object.values(translatedTurns).find(scene => scene.storyTitle)?.storyTitle
+      ?? "…";
   const scene = locale === "ko" ? originalScene : translatedScene;
 
   const script: Line[] = scene?.script ?? [];
@@ -324,7 +332,7 @@ export default function RoleplayPage() {
           if (fallback)
             setTranslatedTurns((prev) => ({
               ...prev,
-              [turn]: { ...fallback, script: [...fallback.script] },
+              [turn]: { ...fallback, storyTitle: "", script: [...fallback.script] },
             }));
           setError("Translation unavailable");
         }
@@ -576,7 +584,7 @@ export default function RoleplayPage() {
         <header className={styles.header}>
           <div>
             <div className={styles.logo}>HISTOUR</div>
-            <div className={styles.storyTitle}>{story.title}</div>
+            <div className={styles.storyTitle}>{storyTitle}</div>
           </div>
           <div className={styles.turn}>
             {turn} / {totalTurns}
@@ -613,7 +621,7 @@ export default function RoleplayPage() {
       <header className={styles.header}>
         <div>
           <div className={styles.logo}>HISTOUR</div>
-          <div className={styles.storyTitle}>{story.title}</div>
+          <div className={styles.storyTitle}>{storyTitle}</div>
         </div>
         <div className={styles.turn}>
           {turn} / {totalTurns}
